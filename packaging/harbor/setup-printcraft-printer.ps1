@@ -4,7 +4,8 @@
 param([switch]$UseInstalledBackendOnly)
 
 $ErrorActionPreference = 'Stop'
-$name = 'PrintCraft PDF'
+$name = 'Harbor PDF'
+$legacyName = 'PrintCraft PDF'
 $comment = 'Harbor PDF drawing-set printer using PDF24 PostScript.'
 
 # Use the port configured by PDF24 so its service receives the spooled PostScript.
@@ -14,8 +15,11 @@ function Find-Queue([string]$queueName) {
 }
 
 $printer = Find-Queue $name
+if (-not $printer) {
+    $printer = Find-Queue $legacyName
+}
 if ($printer -and $printer.DriverName -notin @('Microsoft Print To PDF', 'PDF24')) {
-    throw "$name uses another driver ($($printer.DriverName)). Check the queue before changing it."
+    throw "$($printer.Name) uses another driver ($($printer.DriverName)). Check the queue before changing it."
 }
 $backend = Find-Queue 'PDF24'
 if (-not $backend) {
@@ -40,11 +44,18 @@ if ($driver.MajorVersion -ne 3 -or [IO.Path]::GetExtension($driver.DataFile) -in
 }
 if (-not $printer) {
     Add-Printer -Name $name -DriverName $backend.DriverName -PortName $backend.PortName -Comment $comment
-} elseif ($printer.DriverName -ne $backend.DriverName -or $printer.PortName -ne $backend.PortName) {
-    if (Get-PrintJob -PrinterName $name) {
-        throw "Wait for current $name jobs to finish, then retry."
+} else {
+    $rename = $printer.Name -ne $name
+    $updateBackend = $printer.DriverName -ne $backend.DriverName -or $printer.PortName -ne $backend.PortName
+    if (($rename -or $updateBackend) -and (Get-PrintJob -PrinterName $printer.Name)) {
+        throw "Wait for current $($printer.Name) jobs to finish, then retry."
     }
-    Set-Printer -Name $name -DriverName $backend.DriverName -PortName $backend.PortName -Comment $comment
+    if ($updateBackend) {
+        Set-Printer -Name $printer.Name -DriverName $backend.DriverName -PortName $backend.PortName -Comment $comment
+    }
+    if ($rename) {
+        Rename-Printer -Name $printer.Name -NewName $name
+    }
 }
 $result = Get-Printer -Name $name
 if ($result.DriverName -ne $backend.DriverName -or $result.PortName -ne $backend.PortName) {

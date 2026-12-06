@@ -32,7 +32,7 @@ begin
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Args,
               ExpandConstant('{sys}'), SW_HIDE, ewWaitUntilTerminated, Code) then
     RaiseException('Cannot start Windows PowerShell: ' + SysErrorMessage(Code));
-  Log(Format('PrintCraft queue setup returned %d.', [Code]));
+  Log(Format('Harbor PDF queue setup returned %d.', [Code]));
   Result := Code;
 end;
 
@@ -68,5 +68,5 @@ begin
     Code := BindPrinter();
   end;
   if Code <> 0 then
-    Result := Format('Could not configure PrintCraft PDF (code %d). Check for pending jobs and confirm the classic PDF24 PostScript printer is installed.', [Code]);
+    Result := Format('Could not configure Harbor PDF (code %d). Check for pending jobs and confirm the classic PDF24 PostScript printer is installed.', [Code]);
 end;

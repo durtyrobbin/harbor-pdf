@@ -35,7 +35,7 @@ RestartApplications=no
 ChangesAssociations=yes
 [Tasks]
 Name: desktopicon; Description: "Create a desktop shortcut"; Flags: checkedonce
-Name: printcraft; Description: "Set up the PrintCraft PDF printer for Revit (administrator approval; downloads PDF24 if needed)"
+Name: printcraft; Description: "Set up the Harbor PDF printer for Revit (administrator approval; downloads PDF24 if needed)"
 [Files]
 Source: "{#PrinterSetup}"; Flags: dontcopy
 Source: "setup-printcraft-printer.ps1"; DestDir: "{app}"; Flags: ignoreversion

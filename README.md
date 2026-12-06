@@ -8,20 +8,20 @@ Harbor has separate settings, recovery and IPC identities. Startup update checks
 
 ## Printing a Revit drawing set to one PDF on Windows
 
-Harbor's Windows printer setup creates or upgrades the **PrintCraft PDF** queue using the PDF24 classic PostScript driver and its conversion service. The queue keeps its name in Revit. Harbor's viewer can also open PDFs without a virtual printer installed.
+Harbor's Windows printer setup creates a **Harbor PDF** queue using the PDF24 classic PostScript driver and its conversion service. Upgrades rename an existing **PrintCraft PDF** queue in place when **Harbor PDF** is absent.
 
-Run the Harbor PDF Windows installer, leave **Set up the PrintCraft PDF printer for Revit** checked, and approve the Windows administrator prompt. On first setup the printer component downloads the SHA-256-verified PDF24 Creator 11.36.1 x64 MSI (about 494 MiB) and installs its classic PostScript driver and Ghostscript converter. It reuses an existing classic PDF24 printer. Clear the printer task to install just the viewer.
+Run the Harbor PDF Windows installer, leave **Set up the Harbor PDF printer for Revit** checked, and approve the Windows administrator prompt. On first setup the printer component downloads the SHA-256-verified PDF24 Creator 11.36.1 x64 MSI (about 494 MiB) and installs its classic PostScript driver and Ghostscript converter. It reuses an existing classic PDF24 printer. Clear the printer task to install just the viewer.
 
 For manual setup, run the helper beside Harbor PDF in an administrator PowerShell session. From a source checkout, run `packaging/harbor/setup-printcraft-printer.ps1` instead. The manual helper uses WinGet when the PDF24 queue is absent.
 
 ```powershell
 & "$env:LOCALAPPDATA/Programs/Harbor/Harbor-PDF/setup-printcraft-printer.ps1"
-Get-Printer -Name 'PrintCraft PDF' | Select-Object Name, DriverName, PortName
+Get-Printer -Name 'Harbor PDF' | Select-Object Name, DriverName, PortName
 ```
 
 The driver should be `PDF24` and the port should be a `PDFPrint` pipe. For PDF24 installation and conversion settings, see the [PDF24 printer manual](https://creator.pdf24.org/manual/11/).
 
-1. In Revit, open **Print** and choose **PrintCraft PDF**. Choose **Selected views/sheets**, open **Select**, and confirm the checked sheet count and print order. Then choose **Combine multiple selected views/sheets into a single file**.
+1. In Revit, open **Print** and choose **Harbor PDF**. Choose **Selected views/sheets**, open **Select**, and confirm the checked sheet count and print order. Then choose **Combine multiple selected views/sheets into a single file**.
 2. For a 36 × 24 inch drawing set, open **Setup** and choose **ARCH D**, **Landscape**, **Center**, **Zoom 100%**, and **Vector Processing**.
 3. Print the set. In PDF24 Assistant, choose **Save as**, **PDF**, **Best quality**, and **All pages**, then save the binder.
 
