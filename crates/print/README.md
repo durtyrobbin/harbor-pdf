@@ -56,9 +56,10 @@ are removed on success and failure. Other targets offer the print-ready PDF inst
 
 The shared dependency requires Rust 1.95. Transport and native Windows regression tests
 live in craft-libs; local tests retain composition, facade, engine, automation and UI coverage.
-The desktop UI discovers printers and submits jobs on workers, so neither operation blocks
-the dialog; the Windows backend starts without a console window. Physical printer output
-still needs hardware validation.
+The desktop UI discovers printers and submits jobs on workers. On Windows it lists the spooler's
+queues before asking any driver for capabilities, then reads two-sided support for the selected
+printer in the background ([PdfCraft #3554](https://github.com/storytold/pdfcraft/pull/3554)).
+Physical printer output still needs hardware validation.
 
 In a browser there is no spooler: the app (`pdfcraft-ui-egui`'s `web_print`) draws the print-ready
 PDF's sheets with PdfCraft's renderer and prints them through the browser's print dialog, which

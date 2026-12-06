@@ -59,7 +59,10 @@ mod editing;
 mod home;
 mod hotbar;
 mod panels;
-pub use print_ui::{Handling as PrintHandling, OptionsSource, PrintDraft, PrinterSource, Which as PrintWhich, system_printers};
+mod rotation_ui;
+pub use print_ui::{
+    Handling as PrintHandling, OptionsSource, PrintDraft, PrinterSource, TwoSidedSource, Which as PrintWhich, system_printers, system_two_sided,
+};
 pub use redact_ui::{HiddenDraft, PagesDraft as RedactPagesDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
 pub mod i18n;
 pub mod theme;
@@ -342,6 +345,8 @@ pub struct PdfCraftApp {
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see
     /// [`PrinterSource`]).
     pub printer_source: Option<PrinterSource>,
+    /// Reads the selected printer's duplex support on a background thread.
+    pub two_sided_source: Option<TwoSidedSource>,
     /// Where Properties… reads a printer's driver options: the spooler's unless a test stands in.
     pub options_source: Option<OptionsSource>,
     // A browser has no background print work: the type is empty there.

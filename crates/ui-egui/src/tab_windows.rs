@@ -221,6 +221,7 @@ impl PdfCraftApp {
         child.integrated_titlebar = self.integrated_titlebar;
         child.window_controls = self.window_controls.clone();
         child.printer_source = self.printer_source.clone();
+        child.two_sided_source = self.two_sided_source.clone();
         child.options_source = self.options_source.clone();
         child.os_key_store_ids = self.os_key_store_ids;
         child.run_inline = self.run_inline;

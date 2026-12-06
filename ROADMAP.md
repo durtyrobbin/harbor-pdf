@@ -845,3 +845,5 @@ PR #1952 retains per-widget checkbox/radio export-value editing in the split for
 - 2026-11-03 (PR #3753): Rebased tab tear-off, cross-window transfers and Organize insertion onto current main after module extraction. Retired local translation catalogs; strings are supplied by craft-i18n (storytold/craft-i18n#141). Existing feature estimates unchanged.
 
 - 2026-11-04: Tab windows: include Move Tab to New Window in the explicit File menu; regress menu completeness and native-host/modal guards.
+
+- 2026-11-03 (PR #3544): Rebased corner rotation and proportional scaling onto current main after engine, editing and UI module extraction. Retired local translation catalogs; strings are supplied by craft-i18n (storytold/craft-i18n#141). Existing feature estimates unchanged.

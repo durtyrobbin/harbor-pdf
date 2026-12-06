@@ -23,19 +23,30 @@ pub(crate) const PREVIEW_BOX: (f32, f32) = (PREVIEW_W - 2.0 * PREVIEW_INSET, PRE
 /// Label printing reads the printed area of at most this many pages (each is a quick render on
 /// the UI thread); further pages print whole.
 pub(crate) const LABEL_CROP_PAGES: usize = 50;
+/// Bound concurrent driver requests when a device is unreachable.
+#[cfg(not(target_arch = "wasm32"))]
+const TWO_SIDED_READS: usize = 4;
 
 /// Lists the printers off the UI thread (the desktop app sets [`PdfCraftApp::printer_source`]):
-/// on Windows each driver's capabilities are read for its two-sided support, and CUPS' driverless discovery can wait on
-/// the network. Without a source the dialog reads them as it opens, so tests stay deterministic.
+/// CUPS' driverless discovery can wait on the network. Without a source the dialog reads them
+/// as it opens, so tests stay deterministic.
 pub type PrinterSource = std::sync::Arc<dyn Fn() -> Vec<spool::Printer> + Send + Sync>;
 
 /// Where a printer's driver options come from: the spooler's (`spool::printer_options_in`, in the
 /// UI language) unless a test stands in. Called off the GUI thread.
 pub type OptionsSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::PrinterOption> + Send + Sync>;
 
-/// The system spooler's printers, as the desktop app's [`PrinterSource`].
+/// Reads the selected printer's two-sided support, which can wait on its driver.
+pub type TwoSidedSource = std::sync::Arc<dyn Fn(&str) -> Option<bool> + Send + Sync>;
+
+/// The installed queues, without waiting for Windows printer drivers.
 pub fn system_printers() -> PrinterSource {
-    std::sync::Arc::new(spool::printers)
+    std::sync::Arc::new(spool::printer_queues)
+}
+
+/// The system spooler's answer for one printer.
+pub fn system_two_sided() -> TwoSidedSource {
+    std::sync::Arc::new(spool::two_sided)
 }
 
 /// The Print dialog's work in the background: the printer list being read, and the jobs being
@@ -44,6 +55,8 @@ pub fn system_printers() -> PrinterSource {
 pub(crate) struct PrintTasks {
     #[cfg(not(target_arch = "wasm32"))]
     printers: Option<std::sync::mpsc::Receiver<Vec<spool::Printer>>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    two_sided: Vec<(String, std::sync::mpsc::Receiver<Option<bool>>)>,
     #[cfg(not(target_arch = "wasm32"))]
     jobs: Vec<PrintJob>,
     /// The progress card is showing a print job (it is shared with other long jobs).
@@ -73,7 +86,7 @@ fn listed_printers() -> Vec<spool::Printer> {
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        spool::printers()
+        spool::printer_queues()
     }
 }
 
@@ -318,6 +331,7 @@ impl PdfCraftApp {
                     d.printers_loading = false;
                 }
             }
+            self.poll_two_sided();
             let mut finished = Vec::new();
             self.print_tasks.jobs.retain_mut(|job| {
                 loop {
@@ -374,6 +388,45 @@ impl PdfCraftApp {
         if let Some(ctx) = &self.ctx {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+    }
+
+    /// Collect completed reads and query the selected printer if it still needs one.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_two_sided(&mut self) {
+        let draft = &mut self.print_draft;
+        self.print_tasks.two_sided.retain(|(printer, rx)| match rx.try_recv() {
+            Ok(support) => {
+                draft.two_sided.insert(printer.clone(), support);
+                false
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                draft.two_sided.insert(printer.clone(), None);
+                false
+            }
+        });
+        if self.dialog != Some(crate::Dialog::Print) {
+            return;
+        }
+        let Some(source) = self.two_sided_source.clone() else { return };
+        let Some(printer) = draft.printers.iter().find(|p| draft.printer.as_ref() == Some(&p.name)) else { return };
+        if printer.two_sided.is_some()
+            || draft.two_sided.contains_key(&printer.name)
+            || self.print_tasks.two_sided.iter().any(|(name, _)| *name == printer.name)
+            || self.print_tasks.two_sided.len() >= TWO_SIDED_READS
+        {
+            return;
+        }
+        let name = printer.name.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = self.ctx.clone();
+        let requested = name.clone();
+        std::thread::spawn(move || {
+            let _wake = WakeOnExit(ctx);
+            let tx = tx;
+            let _ = tx.send(source(&requested));
+        });
+        self.print_tasks.two_sided.push((name, rx));
     }
 
     fn report_print_job(&mut self, printer: &str, result: Result<String, String>) {
