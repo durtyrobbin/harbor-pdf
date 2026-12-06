@@ -1504,6 +1504,27 @@ fn protected(user: &str, owner: &str, permissions: i32) -> Arc<Vec<u8>> {
 }
 
 #[test]
+fn truncated_export_previews_surviving_pages_read_only() {
+    let page = b"%PDF-1.7\n3 0 obj << /Type /Page /MediaBox [0 0 200 100] /Contents 5 0 R /Parent 2 0 R >> endobj\n\
+                 5 0 obj << /Length 3 >> stream\nq Q\nendstream endobj\n";
+    let tail = b"4 0 obj << /Length 100 >> stream\nunfinished";
+    let bytes = Arc::new([&page[..], &tail[..]].concat());
+    let mut session = Session::new();
+    let id = session.open("partial.pdf", None, bytes.clone(), None).unwrap();
+    let doc = session.get(id).unwrap();
+    assert_eq!(doc.info.pages.len(), 1);
+    assert_eq!(doc.info.pages[0].width, 200.0);
+    assert!(!doc.editable());
+    assert!(doc.info.warnings.iter().any(|msg| msg.contains("incomplete")));
+    assert!(Arc::ptr_eq(&doc.bytes, &bytes));
+    assert!(session.save_bytes(id).is_err());
+    for extra in [&b"trailer << /Encrypt 8 0 R >>\n"[..], b"8 0 obj << /Filter /Standard /O (x) /U (x) >> endobj\n", b"%%EOF\n"] {
+        let damaged = Arc::new([&page[..], extra, &tail[..]].concat());
+        assert!(session.open("damaged.pdf", None, damaged, None).is_err());
+    }
+}
+
+#[test]
 fn encrypted_documents_open_edit_and_save_encrypted() {
     let bytes = protected("pw", "owner", -1);
     let mut s = Session::new();

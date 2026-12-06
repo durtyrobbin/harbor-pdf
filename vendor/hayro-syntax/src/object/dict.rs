@@ -328,6 +328,7 @@ pub(crate) struct DictProbe<'a> {
     pub(crate) data: &'a [u8],
     pub(crate) has_root: bool,
     pub(crate) has_type: bool,
+    pub(crate) security_keys: bool,
 }
 
 // We use that method during fallback xref parsing, so that we can search for
@@ -341,6 +342,7 @@ pub(crate) fn probe_dict<'a>(
 ) -> Option<DictProbe<'a>> {
     let mut has_root = false;
     let mut has_type = false;
+    let mut security_keys = false;
 
     let (data, _) = parse_dict_with(
         r,
@@ -354,6 +356,8 @@ pub(crate) fn probe_dict<'a>(
             } else if name.as_ref() == keys::TYPE {
                 has_type = true;
             }
+            // A security handler can survive even when the trailer is missing.
+            security_keys |= matches!(name.as_ref(), b"Encrypt" | b"EncryptMetadata" | b"Recipients" | b"OE" | b"UE" | b"U" | b"O");
 
             Some(())
         },
@@ -363,6 +367,7 @@ pub(crate) fn probe_dict<'a>(
         data,
         has_root,
         has_type,
+        security_keys,
     })
 }
 

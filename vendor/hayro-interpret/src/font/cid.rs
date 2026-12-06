@@ -29,6 +29,7 @@ pub(crate) struct Type0Font {
     dw: f32,
     dw2: (f32, f32),
     widths: HashMap<u32, f32>,
+    use_embedded_advances: bool,
     encoding: CMap,
     to_unicode: Option<CMap>,
     widths2: HashMap<u32, [f32; 3]>,
@@ -114,8 +115,16 @@ impl Type0Font {
             .map(|v| (v[0], v[1]))
             .unwrap_or((880.0, -1000.0));
 
-        let widths = descendant_font
-            .get::<Array<'_>>(W)
+        let width_array = descendant_font.get::<Array<'_>>(W);
+        // A truncated export can retain the embedded glyphs while losing the indirect
+        // width table. A legitimately omitted /W still uses the PDF default width.
+        let use_embedded_advances = horizontal
+            && !fallback
+            && width_array.is_none()
+            && descendant_font.get_ref(W).is_some()
+            && !descendant_font.contains_key(DW)
+            && descendant_font.get::<Name<'_>>(CID_TO_GID_MAP).as_deref() == Some(b"Identity");
+        let widths = width_array
             .and_then(|a| read_widths(&a))
             .unwrap_or_default();
         let widths2 = descendant_font
@@ -167,6 +176,7 @@ impl Type0Font {
             dw: default_width,
             dw2,
             widths,
+            use_embedded_advances,
             widths2,
             cid_to_gid_map,
             postscript_name,
@@ -416,6 +426,12 @@ impl Type0Font {
     }
 
     fn horizontal_width(&self, cid: u32) -> f32 {
+        if self.use_embedded_advances
+            && let FontType::OpenType(font) = &self.font_type
+            && let Some(width) = font.glyph_metrics().advance_width(GlyphId::new(cid))
+        {
+            return width.round();
+        }
         self.widths.get(&cid).copied().unwrap_or(self.dw)
     }
 

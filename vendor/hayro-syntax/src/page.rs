@@ -80,6 +80,7 @@ impl<'a> Pages<'a> {
 
         for object in xref.objects() {
             if let Some(dict) = object.into_dict()
+                && (!xref.is_partial_export() || dict.get::<Name<'_>>(TYPE).as_deref() == Some(b"Page"))
                 && let Some(page) = Page::new(
                     &dict,
                     &PagesContext::new(),
@@ -839,10 +840,14 @@ pub(crate) mod cached {
             let xref_reference: &'static XRef = unsafe { core::mem::transmute(xref.deref()) };
 
             let ctx = ReaderContext::new(xref_reference, false);
-            let pages = xref_reference
-                .get_with(xref.trailer_data().pages_ref, &ctx)
-                .and_then(|p| Pages::new(&p, &ctx, xref_reference))
-                .or_else(|| Pages::new_brute_force(&ctx, xref_reference))?;
+            let pages = if xref.is_partial_export() {
+                Pages::new_brute_force(&ctx, xref_reference)
+            } else {
+                xref_reference
+                    .get_with(xref.trailer_data().pages_ref, &ctx)
+                    .and_then(|p| Pages::new(&p, &ctx, xref_reference))
+                    .or_else(|| Pages::new_brute_force(&ctx, xref_reference))
+            }?;
 
             Some(Self { pages, _xref: xref })
         }

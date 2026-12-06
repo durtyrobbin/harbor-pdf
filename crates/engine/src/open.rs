@@ -107,6 +107,21 @@ impl Session {
             }
             Err(e) => return Err(e),
         };
+        if info.partial_export {
+            // Only a structural parse failure qualifies. Keep authentication and other
+            // failures from the independent editing reader authoritative.
+            match &cos {
+                Ok(Err(pdfcraft_cos::CosError::Syntax { .. })) => {}
+                Ok(Err(pdfcraft_cos::CosError::NeedsPassword)) => return Err(OpenError::NeedsPassword),
+                Ok(Err(pdfcraft_cos::CosError::WrongPassword)) => return Err(OpenError::WrongPassword),
+                _ => return Err(OpenError::Invalid("the incomplete file could not be previewed".into())),
+            }
+            let document = Self::build_document(
+                &context.trust,
+                DocumentOpenData { name, path, bytes, info, structure: cos, render_password, password, xfa: None },
+            );
+            return Ok(PreparedDocument { document });
+        }
         // A dynamic XFA form is a shell around an XML template; lay the template out into real
         // pages and fields so the rest of the engine works on it. The original bytes stay: the
         // laid-out form is one appended revision.

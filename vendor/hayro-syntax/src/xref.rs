@@ -157,6 +157,8 @@ fn fallback_xref_map_inner<'a>(
     let mut aliases: rustc_hash::FxHashSet<ObjectIdentifier> = rustc_hash::FxHashSet::default();
     let mut trailer_dicts = vec![];
     let mut root_ref = None;
+    let mut saw_page = false;
+    let mut saw_document_metadata = false;
 
     let mut r = Reader::new(data.as_ref());
 
@@ -211,9 +213,11 @@ fn fallback_xref_map_inner<'a>(
                     { probe_dict(&mut probe_reader, &dummy_ctx, Some(b"<<"), b">>") }
             {
                 r = probe_reader;
+                saw_document_metadata |= probe.has_root || probe.security_keys;
                 if probe.has_root || probe.has_type {
                     let mut dict_reader = Reader::new(probe.data);
                     if let Some(dict) = dict_reader.read_with_context::<Dict<'_>>(&dummy_ctx) {
+                        saw_page |= dict.get::<Name<'_>>(TYPE).as_deref() == Some(b"Page");
                         if probe.has_root && dict.contains_key(ROOT) {
                             trailer_dicts.push(dict.clone());
                         }
@@ -357,6 +361,13 @@ fn fallback_xref_map_inner<'a>(
         )
     } else if let Some(root_ref) = root_ref {
         (xref_map, Some(XRefInput::RootRef(root_ref)))
+    } else if saw_page
+        && !saw_document_metadata
+        && data.as_ref().starts_with(b"%PDF-")
+        && findr_needle(data.as_ref(), b"%%EOF").is_none()
+        && findr_needle(data.as_ref(), b"startxref").is_none()
+    {
+        (xref_map, Some(XRefInput::PartialExport))
     } else {
         (xref_map, None)
     }
@@ -419,6 +430,7 @@ impl XRef {
         let trailer_data = TrailerData::dummy();
 
         let mut xref = Self(Inner::Some(Arc::new(SomeRepr {
+            partial_export: matches!(input, XRefInput::PartialExport),
             data: Arc::new(Data::new(data)),
             map: Arc::new(RwLock::new(MapRepr { xref_map, repaired })),
             decryptor: Arc::new(Decryptor::None),
@@ -445,7 +457,7 @@ impl XRef {
 
                     get_decryptor(&trailer_dict, password)?
                 }
-                XRefInput::RootRef(_) => Decryptor::None,
+                XRefInput::RootRef(_) | XRefInput::PartialExport => Decryptor::None,
             }
         };
 
@@ -499,6 +511,7 @@ impl XRef {
 
                 (td, false, Metadata::default())
             }
+            XRefInput::PartialExport => (TrailerData::dummy(), false, Metadata::default()),
         };
 
         match &mut xref.0 {
@@ -543,6 +556,11 @@ impl XRef {
     /// Return the object ID of the root dictionary.
     pub fn root_id(&self) -> ObjectIdentifier {
         self.trailer_data().root_ref
+    }
+
+    /// Only detached pages survived an incomplete export. Document-level data is unavailable.
+    pub fn is_partial_export(&self) -> bool {
+        matches!(&self.0, Inner::Some(r) if r.partial_export)
     }
 
     /// Whether the PDF has optional content groups.
@@ -872,6 +890,8 @@ pub(crate) enum XRefInput<'a> {
     /// Note that this won't work if the document is encrypted, as we
     /// can't access the crypto dictionary.
     RootRef(ObjectIdentifier),
+    /// Preview pages in file order when the export ended before its catalog and trailer.
+    PartialExport,
 }
 
 pub(crate) fn find_last_xref_pos(data: &[u8]) -> Option<usize> {
@@ -923,6 +943,7 @@ impl TrailerData {
 
 #[derive(Debug, Clone)]
 struct SomeRepr {
+    partial_export: bool,
     dict_cache: Arc<Mutex<DictCache>>,
     object_stream_indexes: Arc<Mutex<ObjectStreamIndexes>>,
     data: Arc<Data>,
