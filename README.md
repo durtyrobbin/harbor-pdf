@@ -10,7 +10,9 @@ Harbor has separate settings, recovery and IPC identities. Startup update checks
 
 Harbor's Windows printer setup creates or upgrades the **PrintCraft PDF** queue using the PDF24 classic PostScript driver and its conversion service. The queue keeps its name in Revit. Harbor's viewer can also open PDFs without a virtual printer installed.
 
-In an administrator PowerShell session, run the setup helper installed beside Harbor PDF. From a source checkout, run `packaging/harbor/setup-printcraft-printer.ps1` instead. If the PDF24 queue is absent, the helper uses WinGet to install PDF24 Creator 11.36.1 x64 with its PostScript and Ghostscript components. This is a workstation-wide printer setup.
+Run the Harbor PDF Windows installer, leave **Set up the PrintCraft PDF printer for Revit** checked, and approve the Windows administrator prompt. On first setup the printer component downloads the SHA-256-verified PDF24 Creator 11.36.1 x64 MSI (about 494 MiB) and installs its classic PostScript driver and Ghostscript converter. It reuses an existing classic PDF24 printer. Clear the printer task to install just the viewer.
+
+For manual setup, run the helper beside Harbor PDF in an administrator PowerShell session. From a source checkout, run `packaging/harbor/setup-printcraft-printer.ps1` instead. The manual helper uses WinGet when the PDF24 queue is absent.
 
 ```powershell
 & "$env:LOCALAPPDATA/Programs/Harbor/Harbor-PDF/setup-printcraft-printer.ps1"

@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 #Requires -RunAsAdministrator
 [CmdletBinding()]
-param()
+param([switch]$UseInstalledBackendOnly)
 
 $ErrorActionPreference = 'Stop'
 $name = 'PrintCraft PDF'
@@ -19,6 +19,10 @@ if ($printer -and $printer.DriverName -notin @('Microsoft Print To PDF', 'PDF24'
 }
 $backend = Find-Queue 'PDF24'
 if (-not $backend) {
+    if ($UseInstalledBackendOnly) {
+        # The printer installer downloads and verifies the pinned MSI, then retries.
+        exit 20
+    }
     $winget = Get-Command winget.exe -ErrorAction Stop
     $options = 'PRINTERTYPE=ps ADDLOCAL=PDF24Creator,PDFPrinter,PDFPrinterLegacy,Ghostscript,QPDF REGISTERREADER=No ADDOPENWITHPROGIDS=No DESKTOPICONS=No EXTENDSHELLCONTEXTMENU=No FAXPRINTER=No'
     & $winget.Source install --id geeksoftwareGmbH.PDF24Creator --exact --source winget --version 11.36.1 --architecture x64 --silent --custom $options
