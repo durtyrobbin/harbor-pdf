@@ -33,6 +33,9 @@ pub fn check_pages(bytes: Arc<Vec<u8>>, password: Option<&str>, expected: usize)
             LoadPdfError::Decryption(other) => OpenError::Unsupported(format!("encryption not supported: {other:?}")),
             LoadPdfError::Invalid => OpenError::Invalid("no readable page tree or cross-reference data was found".into()),
         })?;
+    if pdf.xref().is_partial_export() {
+        return Err(OpenError::Invalid("the edited file is incomplete".into()));
+    }
     let pages = catch_unwind(AssertUnwindSafe(|| pdf.pages().len()))
         .map_err(|p| OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p))))?;
     if pages != expected {
@@ -79,6 +82,12 @@ pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, O
     match pages {
         Ok(p) => info.pages = p,
         Err(p) => return Err(OpenError::Invalid(format!("the page tree could not be read: {}", crate::raster::panic_message(&p)))),
+    }
+    if pdf.xref().is_partial_export() {
+        info.partial_export = true;
+        info.warnings
+            .push("Read-only preview of an incomplete PDF. Pages and text may be missing. Re-export the drawing set for a complete copy.".into());
+        return Ok(info);
     }
     let options = load_options(password);
     // Geometry no longer needs the renderer parser. Do not overlap its allocations with

@@ -39,7 +39,10 @@ foreach ($name in @('licenses', 'dependency-notices')) {
     }
 }
 if (-not (Test-Path (Join-Path $stage 'licenses'))) { throw 'License notices directory is required' }
-& $compiler "/DPayloadDir=$stage" "/DOutputDir=$out" "/DAppVersion=$version" (Join-Path $PSScriptRoot 'installer.iss')
+& $compiler "/DOutputDir=$stage" "/DAppVersion=$version" (Join-Path $PSScriptRoot 'printer-setup.iss')
+if ($LASTEXITCODE -ne 0) { throw "Printer component compilation failed: $LASTEXITCODE" }
+$printerSetup = Join-Path $stage 'Harbor-Printer-Setup.exe'
+& $compiler "/DPayloadDir=$stage" "/DPrinterSetup=$printerSetup" "/DOutputDir=$out" "/DAppVersion=$version" (Join-Path $PSScriptRoot 'installer.iss')
 if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed: $LASTEXITCODE" }
 $setup = Join-Path $out "Harbor-PDF-$version-windows-x64-setup.exe"
 Get-FileHash -LiteralPath $setup -Algorithm SHA256

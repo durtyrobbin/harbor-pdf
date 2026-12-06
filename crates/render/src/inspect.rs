@@ -58,6 +58,8 @@ pub struct DocInfo {
     pub custom: Vec<(String, String)>,
     pub pdf_version: String,
     pub file_size: usize,
+    /// A preview of surviving page objects from a file cut off before its catalog.
+    pub partial_export: bool,
     pub encrypted: bool,
     pub tagged: bool,
     pub has_javascript: bool,
