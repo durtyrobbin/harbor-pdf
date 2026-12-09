@@ -299,6 +299,7 @@ impl PdfCraftApp {
             print_draft: PrintDraft::default(),
             link_draft: None,
             text_style: content_ui::default_style(),
+            background_picker: Default::default(),
             replace_draft: None,
             number_draft: NumberDraft { from: 1, to: 1, style: pdfcraft_engine::LabelStyle::Decimal, prefix: String::new(), start: 1 },
             word_count_draft: word_count_ui::Draft::default(),
@@ -596,6 +597,12 @@ impl eframe::App for PdfCraftApp {
             let events = std::mem::take(&mut self.menu_input);
             ctx.input_mut(|i| i.events.extend(events));
         }
+        if self.background_picker.active() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            self.background_picker.cancel();
+            if let Some(draft) = self.active.and_then(|i| self.views.get_mut(i)).and_then(|v| v.content.draft.as_mut()) {
+                draft.focus = true;
+            }
+        }
         self.shortcuts(ctx);
         // Scrolling and group-drag previews are transient: never resume after changing tabs,
         // opening a modal/palette, or returning to a window that lost focus.
@@ -687,7 +694,9 @@ impl eframe::App for PdfCraftApp {
         if self.all_tools_full && self.all_tools_tab != self.shown_tab() {
             self.all_tools_full = false;
         }
+        self.background_picker.begin();
         side_panels::show(self, ui);
+        self.background_picker.after_panel(!self.modal_open() && !self.palette_open);
         let t = theme::Tokens::get(&ctx);
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(t.pasteboard)).show(ui, |ui| {
             if self.mode == Mode::AllTools && self.all_tools_full {
@@ -709,6 +718,9 @@ impl eframe::App for PdfCraftApp {
         self.show_progress(&ctx);
         widgets::toast(self, &ctx);
         self.finish_render_frame(&ctx);
+        if let Some(view) = self.active.and_then(|i| self.views.get(i)) {
+            self.background_picker.sample_page(&ctx, view);
+        }
         // Screenshots are issued only after a settled pass that really drew the window.
         if let Some(mut control) = self.control.take() {
             control.finish_frame(&ctx, self);

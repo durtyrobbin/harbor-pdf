@@ -29,6 +29,12 @@ fn parse(doc: &Document, d: &Dict) -> Option<Content> {
                 italic,
                 size: d.get(b"Size").and_then(Object::as_f64).unwrap_or(12.0),
                 color: if c.len() == 3 { [c[0], c[1], c[2]] } else { [0.0; 3] },
+                background: d.get(b"Background").and_then(|o| {
+                    let value = doc.resolve(o);
+                    let [red, green, blue] = value.as_array()?.as_slice() else { return None };
+                    let rgb = [red.as_f64()?, green.as_f64()?, blue.as_f64()?];
+                    rgb.iter().all(|c| (0.0..=1.0).contains(c)).then_some(rgb)
+                }),
                 align,
                 aligns: crate::paragraph_align::tidy(aligns, align),
                 // Items written before character spacing have none.
@@ -142,6 +148,9 @@ fn validate(c: &Content) -> Result<(), EditError> {
                 return Err(EditError::Invalid(format!(
                     "the character spacing must be between -{CHAR_SPACING_LIMIT} and {CHAR_SPACING_LIMIT} points"
                 )));
+            }
+            if t.background.is_some_and(|rgb| !rgb.iter().all(|c| (0.0..=1.0).contains(c))) {
+                return Err(EditError::Invalid("text background RGB components must be between 0 and 1".into()));
             }
             if (r[2] - r[0]).abs() < 1.0 {
                 return Err(EditError::Invalid("the text box is too narrow".into()));

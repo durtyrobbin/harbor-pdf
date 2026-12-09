@@ -101,6 +101,8 @@ pub struct AddedText {
     pub italic: bool,
     pub size: f64,
     pub color: [f64; 3],
+    /// Opaque RGB behind the laid-out text box. None leaves the page visible.
+    pub background: Option<[f64; 3]>,
     pub align: Align,
     /// Extra space after every character, in points: the PDF's character spacing (`Tc`).
     pub char_spacing: f64,
@@ -126,6 +128,7 @@ impl Default for AddedText {
             italic: false,
             size: 12.0,
             color: [0.0; 3],
+            background: None,
             align: Align::Left,
             aligns: Vec::new(),
             char_spacing: 0.0,

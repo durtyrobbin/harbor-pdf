@@ -314,6 +314,7 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         return;
     }
+    use crate::text_background_picker::Target;
     // Typing added text: the box's formatting, and alignment for the lines a selection touches.
     if let Some(i) = app.active_ids().map(|(i, _)| i)
         && let Some(draft) = app.views[i].content.draft.clone()
@@ -324,6 +325,8 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         let mut style = draft.style.clone();
         let paragraphs = crate::format_text_ui::Paragraphs { text: &draft.text, selection: draft.selection.clone(), tidy: true };
         let out = added_text_format(ui, t, &mut style, Some(paragraphs));
+        let picking = app.background_picker.active();
+        app.background_picker.controls(ui, app.views[i].id, Target::Draft { page: draft.page, index: draft.index }, &mut style);
         if let Some(script) = out.script {
             let mut toggled = draft.clone();
             if crate::edit_text_ui::toggle_script(&mut toggled.text, &mut toggled.selection, script) {
@@ -332,6 +335,11 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         }
         if style != draft.style {
             app.restyle_draft(i, style);
+        } else if picking
+            && !app.background_picker.active()
+            && let Some(draft) = app.views[i].content.draft.as_mut()
+        {
+            draft.focus = true;
         }
         return;
     }
@@ -360,14 +368,15 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
         let doc = app.session.get(id)?;
         let a = doc.added().iter().filter(|a| a.page == page).nth(index)?;
         match &a.content {
-            pdfcraft_engine::AddedContent::Text(text) => Some((page, index, text.clone())),
+            pdfcraft_engine::AddedContent::Text(text) => Some((id, page, index, text.clone())),
             _ => None,
         }
     });
     match selected {
-        Some((page, index, text)) => {
+        Some((id, page, index, text)) => {
             let mut style = text.clone();
             added_text_format(ui, t, &mut style, None);
+            app.background_picker.controls(ui, id, Target::Selected { page, index }, &mut style);
             if style != text {
                 // The reusable style follows the selection only when the edit took, so a refused one adds nothing odd later.
                 if app.apply_edit(pdfcraft_engine::Edit::UpdateContent { page, index, content: pdfcraft_engine::AddedContent::Text(style.clone()) }) {
@@ -379,6 +388,9 @@ fn format_section(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens) {
             crate::content_ui::hint(ui, t);
             let mut style = app.text_style.clone();
             added_text_format(ui, t, &mut style, None);
+            if let Some((_, id)) = app.active_ids() {
+                app.background_picker.controls(ui, id, Target::NewText, &mut style);
+            }
             app.text_style = style;
         }
         None => {}

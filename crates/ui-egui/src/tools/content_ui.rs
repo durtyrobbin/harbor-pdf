@@ -633,7 +633,7 @@ pub(crate) fn after_refresh(view: &mut DocView, added: &[Added]) {
 /// The in-place text editor, with Done and Discard beside it. Returns the edit once the text is
 /// committed (a click away, or Done), and whether Done finished adding text. Discard or Escape
 /// throws the draft away.
-pub(crate) fn editor(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, added: &[Added]) -> (Option<Edit>, bool) {
+pub(crate) fn editor(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, added: &[Added], picking_background: bool) -> (Option<Edit>, bool) {
     let doc_id = view.id;
     let Some(page) = view.content.draft.as_ref().map(|d| d.page) else { return (None, false) };
     let Some(xf) = view.page_xform(page) else { return (None, false) };
@@ -705,8 +705,14 @@ pub(crate) fn editor(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, ad
             if let Some(source_rect) = source_rect.filter(|_| !background_ready) {
                 ui.painter().rect_filled(source_rect.union(r).expand(1.0), CornerRadius::ZERO, Color32::WHITE);
             }
-            // The box is white in every theme, so the caret must not follow the theme (pale in dark mode) (#655).
-            ui.visuals_mut().text_cursor.stroke.color = crate::edit_text_ui::caret_color_on(Color32::WHITE);
+            let background = t.style.background.map(|rgb| {
+                let [red, green, blue] = rgb.map(|c| (c * 255.0).round() as u8);
+                Color32::from_rgb(red, green, blue)
+            });
+            if let Some(color) = background {
+                ui.painter().rect_filled(r, CornerRadius::ZERO, color);
+            }
+            ui.visuals_mut().text_cursor.stroke.color = crate::edit_text_ui::caret_color_on(background.unwrap_or(Color32::WHITE));
             let [cr, cg, cb] = t.style.color.map(|v| (v.clamp(0.0, 1.0) * 255.0) as u8);
             let color = Color32::from_rgb(cr, cg, cb);
             // Character spacing shows as the page will draw it, scaled like the font.
@@ -731,7 +737,7 @@ pub(crate) fn editor(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, ad
                     // Keep the page editor's original inset; the theme's larger button padding
                     // otherwise shifts narrow right-aligned boxes away from their text edge.
                     .margin(egui::Margin::symmetric(4, 2))
-                    .background_color(if background_ready { Color32::TRANSPARENT } else { Color32::WHITE })
+                    .background_color(if background_ready || background.is_some() { Color32::TRANSPARENT } else { Color32::WHITE })
                     .text_color(color)
                     .hint_text(tl!("Type text"))
                     .id(input)
@@ -773,8 +779,8 @@ pub(crate) fn editor(ctx: &egui::Context, view: &mut DocView, info: &DocInfo, ad
                 // that is not a click away.
                 let on_buttons = ui.input(|i| i.pointer.interact_pos()).is_some_and(|p| buttons.contains(p))
                     || crate::edit_text_ui::focus_pos(ui.ctx()).is_some_and(|p| buttons.contains(p));
-                cancel |= ui.input(|i| i.key_pressed(egui::Key::Escape));
-                commit = done || resp.lost_focus() && !on_buttons && !outside && !view.objects.hold_editor;
+                cancel = !picking_background && (cancel || ui.input(|i| i.key_pressed(egui::Key::Escape)));
+                commit = !picking_background && (done || resp.lost_focus() && !on_buttons && !outside && !view.objects.hold_editor);
             });
             // Page text is drawn with the standard fonts; anything else would be saved as `?` (#125).
             undrawable = self::undrawable(t, memo);

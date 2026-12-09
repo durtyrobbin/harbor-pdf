@@ -73,6 +73,32 @@ fn texts(h: &Harness<'static, PdfCraftApp>) -> Vec<String> {
 }
 
 #[test]
+fn text_background_controls_keep_the_draft_and_allow_removing_the_fill() {
+    let mut h = harness();
+    assert!(h.state_mut().execute("edit.text"));
+    h.run_steps(2);
+    let location = at(&h, 40.0, 300.0);
+    click(&mut h, location);
+    h.event(egui::Event::Text("Corrected date".into()));
+    h.run_steps(3);
+    h.get_by_label("Opaque background").click();
+    h.run_steps(3);
+    h.get_by_label("Pick text background from page").click();
+    h.run_steps(3);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert_eq!(h.state().views[0].content.draft.as_ref().unwrap().text, "Corrected date");
+    h.get_by_label("Done adding text").click();
+    h.run_steps(3);
+    let pdfcraft_engine::AddedContent::Text(saved) = &added(&h)[0].content else { panic!("expected text") };
+    assert_eq!(saved.background, Some([1.0; 3]));
+    h.get_by_label("Opaque background").click();
+    h.run_steps(3);
+    let pdfcraft_engine::AddedContent::Text(saved) = &added(&h)[0].content else { panic!("expected text") };
+    assert_eq!(saved.background, None);
+}
+
+#[test]
 fn text_tool_drafts_grow_for_latin_and_arabic() {
     let _gpu = gpu();
     for text in ["Wide words ".repeat(8), "سلام عليكم ".repeat(8)] {

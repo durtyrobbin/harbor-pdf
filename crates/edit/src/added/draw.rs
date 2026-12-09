@@ -270,6 +270,22 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
     .into_bytes();
     match c {
         Content::Text(t) => {
+            let r = text_rect(t);
+            if let Some([red, green, blue]) = t.background {
+                out.extend(
+                    format!(
+                        "/Artifact BMC\n{} {} {} rg {} {} {} {} re f\nEMC\n",
+                        n(red),
+                        n(green),
+                        n(blue),
+                        n(r[0]),
+                        n(r[1]),
+                        n(r[2] - r[0]),
+                        n(r[3] - r[1])
+                    )
+                    .bytes(),
+                );
+            }
             let base = t.family.base_font(t.bold, t.italic);
             let name = font_name(base);
             let mut font = Dict::new();
@@ -292,7 +308,6 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                 return Ok((out, res));
             }
             res.set(b"Font".to_vec(), Object::Dict(fonts));
-            let r = text_rect(t);
             let [cr, cg, cb] = t.color.map(|v| v.clamp(0.0, 1.0));
             out.extend(format!("BT /{name} {} Tf {} {} {} rg\n", n(t.size), n(cr), n(cg), n(cb)).bytes());
             if t.char_spacing != 0.0 {
@@ -355,6 +370,9 @@ pub(super) fn params(c: &Content) -> Dict {
             d.set(b"Font".to_vec(), Object::name(t.family.base_font(t.bold, t.italic)));
             d.set(b"Size".to_vec(), Object::Real(t.size));
             d.set(b"Color".to_vec(), arr(&t.color));
+            if let Some(rgb) = t.background {
+                d.set(b"Background".to_vec(), arr(&rgb));
+            }
             d.set(b"Align".to_vec(), Object::Int(align_code(t.align)));
             // Each paragraph's own alignment, or null where it follows /Align.
             let aligns = crate::paragraph_align::tidy(t.aligns.clone(), t.align);

@@ -82,6 +82,7 @@ mod persist;
 mod platform;
 mod state;
 pub mod tab_windows;
+mod text_background_picker;
 mod tools;
 mod window_drop;
 mod workflows;
@@ -256,6 +257,7 @@ struct PendingOpen {
 }
 
 pub struct PdfCraftApp {
+    pub(crate) background_picker: text_background_picker::Picker,
     /// Tools side and pane widths; which panes are open is `left_open` and `right`.
     pub side_panels: side_panels::SidePanels,
     pub session: Session,

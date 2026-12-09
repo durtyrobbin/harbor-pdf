@@ -52,6 +52,9 @@ fn style(a: &Args, t: &mut AddedText) -> Result<()> {
     if let Some(c) = a.opt_str("color")? {
         t.color = parse_color(c)?;
     }
+    if let Some(c) = a.opt_str("background")? {
+        t.background = if c.eq_ignore_ascii_case("transparent") { None } else { Some(parse_color(c)?) };
+    }
     if let Some(al) = a.opt_str("align")? {
         t.align = parse_align(al)?;
         // The whole box: no paragraph keeps an alignment of its own unless `aligns` gives it one.
@@ -124,6 +127,7 @@ impl Automation {
                         v["bold"] = json!(t.bold);
                         v["italic"] = json!(t.italic);
                         v["char_spacing"] = json!(t.char_spacing);
+                        v["background"] = json!(t.background);
                     }
                     AddedContent::Image(_) => v["type"] = json!("image"),
                 }
@@ -205,8 +209,8 @@ impl Automation {
                 if a.get("text").is_some() {
                     return Err(bad("images have no text"));
                 }
-                if ["font", "size", "bold", "italic", "color", "align", "aligns", "char_spacing"].iter().any(|k| a.get(k).is_some()) {
-                    return Err(bad("font, size, bold, italic, color, align, aligns and char_spacing apply to text"));
+                if ["font", "size", "bold", "italic", "color", "background", "align", "aligns", "char_spacing"].iter().any(|k| a.get(k).is_some()) {
+                    return Err(bad("font, size, bold, italic, color, background, align, aligns and char_spacing apply to text"));
                 }
                 if let Some(deg) = a.opt_int("rotate")? {
                     if deg.rem_euclid(90) != 0 {

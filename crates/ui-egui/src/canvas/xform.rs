@@ -11,6 +11,16 @@ impl DocView {
         self.viewport_screen
     }
 
+    /// A visible page pixel that isn't covered by a foreground control or editor.
+    pub(crate) fn sampleable_page_at(&self, ctx: &egui::Context, point: Pos2) -> bool {
+        self.viewport_screen.contains(point)
+            && self.screen_xforms.iter().any(|(_, xf)| xf.rect.contains(point))
+            && self
+                .page_widget
+                .and_then(|id| ctx.read_response(id))
+                .is_some_and(|response| ctx.layer_id_at(point).is_none_or(|layer| layer == response.layer_id))
+    }
+
     /// Pages drawn last frame and their screen rectangles.
     pub fn visible_page_rects(&self) -> Vec<(usize, Rect)> {
         self.screen_xforms.iter().map(|(p, xf)| (*p, xf.rect)).collect()

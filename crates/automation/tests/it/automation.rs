@@ -5087,6 +5087,31 @@ fn added_text_takes_character_spacing() {
     assert_eq!(ok(&mut a, "content_list", json!({ "doc": doc }))["items"][0]["char_spacing"], -0.5);
 }
 
+#[test]
+fn added_text_background_covers_the_page_and_survives_reopen_and_move() {
+    let dir = workdir("added-text-background");
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_create", json!({"from":"blank","width":300,"height":400}))["doc"].as_u64().unwrap();
+    ok(&mut a, "page_add_text", json!({"doc":doc,"page":1,"text":"Original","at":[20,20],"width":120,"background":"#FF0000"}));
+    ok(&mut a, "page_add_text", json!({"doc":doc,"page":1,"text":"Replacement","at":[20,20],"width":120,"background":"#00FF00"}));
+    let pixel = |a: &mut Automation, doc, x: usize, y: usize| {
+        let (width, _, pixels) = a.render_pixels(doc, 1, 1.0).unwrap();
+        pixels.as_ref().as_chunks::<4>().0[y * width as usize + x]
+    };
+    assert_eq!(pixel(&mut a, doc, 110, 25), [0, 255, 0, 255], "the solid fill covers earlier content");
+    ok(&mut a, "doc_save", json!({"doc":doc,"path":"background.pdf"}));
+    let reopened = ok(&mut a, "doc_open", json!({"path":"background.pdf"}))["doc"].as_u64().unwrap();
+    let items = ok(&mut a, "content_list", json!({"doc":reopened}));
+    assert_eq!(items["items"][1]["background"], json!([0.0, 1.0, 0.0]));
+    assert_eq!(items["items"][1]["text"], "Replacement");
+    assert_eq!(pixel(&mut a, reopened, 110, 25), [0, 255, 0, 255]);
+    ok(&mut a, "content_update", json!({"doc":reopened,"page":1,"index":2,"rect":[20,60,140,80]}));
+    assert_eq!(pixel(&mut a, reopened, 110, 25), [255, 0, 0, 255]);
+    assert_eq!(pixel(&mut a, reopened, 110, 65), [0, 255, 0, 255]);
+    ok(&mut a, "content_update", json!({"doc":reopened,"page":1,"index":2,"background":"transparent"}));
+    assert_eq!(pixel(&mut a, reopened, 110, 65), [255, 255, 255, 255]);
+}
+
 fn added_rotation_image(dir: &Path) {
     let mut png = Vec::new();
     let mut enc = png::Encoder::new(&mut png, 2, 1);
